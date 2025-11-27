@@ -35,7 +35,8 @@ find_package(OpenGL REQUIRED)
 # --- Source Files ---
 # List all the source files for YOUR application.
 set(SOURCES
-    src/helloworld.cpp
+    src/Application.cpp
+    src/main.cpp
     external/imgui/backends/imgui_impl_glfw.cpp
     external/imgui/backends/imgui_impl_opengl3.cpp
 )
