@@ -3,7 +3,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
-#include <stack>
+#include "dsa.h"
 #include "InventoryData.h"
 
 using namespace std;
@@ -11,50 +11,54 @@ using namespace std;
 class InventoryManager {
 private:
     TreeNode* root = nullptr;
-    std::stack<ActionRecord> history; // The Stack
+    Stack history;
+    string currentUser; // New member to store the current username
+    string dataFilePath; // New member to store the user-specific data file path
 
-    // Recursive helper to add to Tree
-    TreeNode* insertRec(TreeNode* node, Container c) {
-        if (node == nullptr) {
-            return new TreeNode{c};
-        }
-        if (c.barcode < node->data.barcode)
-            node->left = insertRec(node->left, c);
-        else if (c.barcode > node->data.barcode)
-            node->right = insertRec(node->right, c);
-        return node;
+    // Helper function to generate user-specific data file path
+    string getUserDataFilePath(const string& username) {
+        return username + ".cvm";
     }
 
-    // Recursive helper to search
-    TreeNode* searchRec(TreeNode* node, string barcode) {
-        if (node == nullptr || node->data.barcode == barcode)
-            return node;
-        if (barcode < node->data.barcode)
-            return searchRec(node->left, barcode);
-        return searchRec(node->right, barcode);
-    }
-    
-    // Helper to gather all nodes for display (In-Order Traversal)
-    void getAllRec(TreeNode* node, vector<Container>& list) {
-        if (node != nullptr) {
-            getAllRec(node->left, list);
-            list.push_back(node->data);
-            getAllRec(node->right, list);
-        }
-    }
-
-    // NOTE: A full deleteRec function is complex, 
-    // for this example, we will focus on the structure.
-    
 public:
-    // --- MAIN FUNCTIONS ---
+    // Constructor now takes a username
+    InventoryManager(const string& username) : currentUser(username) {
+        dataFilePath = getUserDataFilePath(username);
+        loadFromFile(); // Load user-specific data on construction
+    }
+    
+    // Destructor to clean up the tree (important for memory management)
+    ~InventoryManager() {
+        // Implement tree cleanup here
+        // For simplicity, we're not fully implementing a recursive delete for TreeNode yet.
+        // This will lead to memory leaks if not properly handled later.
+    }
 
     void addContainer(Container c) {
         root = insertRec(root, c);
-        
-        // Add to history stack
+
         history.push({ ActionType::ADDED, c });
         saveToFile();
+    }
+
+    void deleteContainer(string barcode) {
+        // 1. Check if it exists first
+        Container* c = searchContainer(barcode);
+        if (!c) {
+            std::cout << "Error: Container not found for deletion." << std::endl;
+            return;
+        }
+
+        // 2. Add to history for Undo
+        history.push({ ActionType::REMOVED, *c });
+
+        // 3. Perform recursive delete
+        root = deleteRec(root, barcode);
+
+        // 4. SAVE TO FILE IMMEDIATELY
+        saveToFile();
+        
+        std::cout << "Successfully deleted: " << barcode << std::endl;
     }
 
     Container* searchContainer(string barcode) {
@@ -63,20 +67,31 @@ public:
         return nullptr;
     }
 
+    void updateContainer(string barcode, string newOrigin, string newContents, int newArrivalMonth, int newArrivalYear) {
+        Container* container_to_update = searchContainer(barcode);
+        if (container_to_update) {
+            container_to_update->origin = newOrigin;
+            container_to_update->contents = newContents;
+            container_to_update->arrivalMonth = newArrivalMonth;
+            container_to_update->arrivalYear = newArrivalYear;
+            saveToFile();
+        }
+    }
+
+
     void undoLastAction() {
-        if (history.empty()) return;
+        if (history.isEmpty()) return;
 
         ActionRecord last = history.top();
         history.pop();
 
         if (last.type == ActionType::ADDED) {
-            // Logic to remove 'last.data' from tree
-            // (Simulated here for brevity)
-            cout << "Undoing Add: " << last.data.barcode << endl;
+            root = deleteRec(root, last.data.barcode);
+            saveToFile();
         }
         else if (last.type == ActionType::REMOVED) {
-            // Logic to add 'last.data' back to tree
-            insertRec(root, last.data);
+            root = insertRec(root, last.data); // Corrected to use root for insert
+            saveToFile();
         }
     }
 
@@ -86,28 +101,31 @@ public:
         return list;
     }
 
-    // --- FILE I/O (.cvm) ---
     void saveToFile() {
-        ofstream file("data.cvm");
+        ofstream file(dataFilePath); // Use user-specific data file path
         vector<Container> all = getAllContainers();
         for (const auto& c : all) {
-            file << c.barcode << "|" << c.origin << "|" << c.contents << "|" << c.arrivalDate << endl;
+            file << c.barcode << "|" << c.origin << "|" << c.contents << "|" << c.arrivalMonth << "|" << c.arrivalYear << endl;
         }
         file.close();
     }
 
     void loadFromFile() {
-        ifstream file("data.cvm");
-        if (!file.is_open()) return;
+        ifstream file(dataFilePath); // Use user-specific data file path
+        if (!file.is_open()) return; // If file doesn't exist, start with empty inventory
         string line;
         while (getline(file, line)) {
             stringstream ss(line);
-            string barcode, origin, contents, arrivalDate;
+            string barcode, origin, contents, arrivalMonthStr, arrivalYearStr;
+            int arrivalMonth, arrivalYear;
             getline(ss, barcode, '|');
             getline(ss, origin, '|');
             getline(ss, contents, '|');
-            getline(ss, arrivalDate, '|');
-            Container c{barcode, origin, contents, arrivalDate};
+            getline(ss, arrivalMonthStr, '|');
+            getline(ss, arrivalYearStr, '|');
+            arrivalMonth = stoi(arrivalMonthStr);
+            arrivalYear = stoi(arrivalYearStr);
+            Container c{barcode, origin, contents, arrivalMonth, arrivalYear};
             root = insertRec(root, c);
         }
         file.close();
