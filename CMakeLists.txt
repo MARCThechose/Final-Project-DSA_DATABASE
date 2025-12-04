@@ -37,10 +37,16 @@ find_package(OpenGL REQUIRED)
 set(SOURCES
     src/Application.cpp
     src/main.cpp
+    src/InventoryManager.cpp
+    src/DatabaseManager.cpp
+
+    src/dsa.cpp
+    src/gui/GUIManager.cpp
+    src/gui/InventoryGUI.cpp
+    src/gui/UserGUI.cpp
     external/imgui/backends/imgui_impl_glfw.cpp
     external/imgui/backends/imgui_impl_opengl3.cpp
 )
-
 # --- Executable Definition ---
 # Create your executable with all the necessary source files.
 add_executable(datasets ${SOURCES})
@@ -82,9 +88,10 @@ if(MySQL_INCLUDE_DIR)
 endif()
 
 # Add the include directory for the ImGui backends, which your executable needs.
-target_include_directories(datasets PRIVATE external/imgui/backends )
+target_include_directories(datasets PRIVATE external/imgui/backends src src/gui  ${MYSQL_CONNECTOR_CPP_INCLUDE_DIR})
 
 # --- Linking Libraries ---
 # Link your executable against the GLFW, ImGui, MySQL, and OpenGL libraries.
 # CMake will now automatically handle all the necessary flags and includes from them.
 target_link_libraries(datasets PRIVATE glfw imgui ${MySQL_LIBRARY} OpenGL::GL)
+

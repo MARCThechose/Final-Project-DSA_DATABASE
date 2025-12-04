@@ -1,30 +1,30 @@
 #pragma once
 
 #include "InventoryData.h"
-#include <vector> // Required for std::vector in getAllRec
-#include <string> // Required for std::string
+#include <vector>
+#include <string>
+#include <queue> // Using std::queue for simplicity and robustness
 
-// Forward declaration for Container (defined in InventoryData.h)
-// This is already included via InventoryData.h, but explicit for clarity if needed elsewhere.
+// Forward declaration for Command pattern
+class ICommand;
 
+// --- Tree Data Structure ---
 struct TreeNode {
     Container data;
     TreeNode* left = nullptr;
     TreeNode* right = nullptr;
 };
 
-// BST Helper Functions
-// These functions operate on TreeNode and Container types.
-// They are placed here as they are fundamental data structure operations.
-
 TreeNode* insertRec(TreeNode* node, Container c);
 TreeNode* searchRec(TreeNode* node, std::string barcode);
 TreeNode* minValueNode(TreeNode* node);
 TreeNode* deleteRec(TreeNode* root, std::string barcode);
 void getAllRec(TreeNode* node, std::vector<Container>& list);
+// Note: A proper BFS implementation will be in InventoryManager, using std::queue.
 
+// --- Stack Data Structure for Undo/Redo ---
 struct StackNode {
-    ActionRecord data;
+    ICommand* data; // Changed from ActionRecord to ICommand*
     StackNode* next;
 };
 
@@ -35,29 +35,27 @@ private:
 public:
     Stack() : topNode(nullptr) {}
 
-    ~Stack() {
-        while (!isEmpty()) {
-            pop();
-        }
-    }
+    ~Stack(); // Declaration only
 
-    void push(ActionRecord data) {
+    void push(ICommand* data) {
         StackNode* newNode = new StackNode{data, topNode};
         topNode = newNode;
     }
 
-    void pop() {
+    ICommand* pop() {
         if (isEmpty()) {
-            return;
+            return nullptr;
         }
         StackNode* temp = topNode;
+        ICommand* command = temp->data;
         topNode = topNode->next;
         delete temp;
+        return command;
     }
 
-    ActionRecord top() {
+    ICommand* top() {
         if (isEmpty()) {
-            return ActionRecord{};
+            return nullptr;
         }
         return topNode->data;
     }
@@ -66,66 +64,3 @@ public:
         return topNode == nullptr;
     }
 };
-
-// Definitions for BST Helper Functions
-inline TreeNode* insertRec(TreeNode* node, Container c) {
-    if (node == nullptr) {
-        return new TreeNode{c};
-    }
-    if (c.barcode < node->data.barcode)
-        node->left = insertRec(node->left, c);
-    else if (c.barcode > node->data.barcode)
-        node->right = insertRec(node->right, c);
-    return node;
-}
-
-inline TreeNode* searchRec(TreeNode* node, std::string barcode) {
-    if (node == nullptr || node->data.barcode == barcode)
-        return node;
-    if (barcode < node->data.barcode)
-        return searchRec(node->left, barcode);
-    return searchRec(node->right, barcode);
-}
-
-inline TreeNode* minValueNode(TreeNode* node) {
-    TreeNode* current = node;
-    while (current && current->left != nullptr)
-        current = current->left;
-    return current;
-}
-
-inline TreeNode* deleteRec(TreeNode* root, std::string barcode) {
-    if (root == nullptr) return root;
-
-    if (barcode < root->data.barcode) {
-        root->left = deleteRec(root->left, barcode);
-    }
-    else if (barcode > root->data.barcode) {
-        root->right = deleteRec(root->right, barcode);
-    }
-    else {
-        if (root->left == nullptr) {
-            TreeNode* temp = root->right;
-            delete root;
-            return temp;
-        }
-        else if (root->right == nullptr) {
-            TreeNode* temp = root->left;
-            delete root;
-            return temp;
-        }
-
-        TreeNode* temp = minValueNode(root->right);
-        root->data = temp->data;
-        root->right = deleteRec(root->right, temp->data.barcode);
-    }
-    return root;
-}
-
-inline void getAllRec(TreeNode* node, std::vector<Container>& list) {
-    if (node != nullptr) {
-        getAllRec(node->left, list);
-        list.push_back(node->data);
-        getAllRec(node->right, list);
-    }
-}

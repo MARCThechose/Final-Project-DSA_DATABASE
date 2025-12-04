@@ -1,6 +1,3 @@
-// Dear ImGui: standalone example application for GLFW + OpenGL 3, using programmable pipeline
-// (GLFW is a cross-platform general purpose library for handling windows, inputs, OpenGL/Vulkan/Metal graphics context creation, etc.)
-
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -9,36 +6,35 @@
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <GLES2/gl2.h>
 #endif
-#include <GLFW/glfw3.h> // Will drag system OpenGL headers
+#include <GLFW/glfw3.h>
 
 #include "InventoryManager.h"
-
-#if defined(_MSC_VER) && (_MSC_VER >= 1900) && !defined(IMGUI_DISABLE_WIN32_FUNCTIONS)
-#pragma comment(lib, "legacy_stdio_definitions")
-#endif
+#include "UserManager.h"
+#include "DatabaseManager.h" // Added
+#include "gui/GUIManager.h" // Added for GUIManager
 
 #ifdef __EMSCRIPTEN__
 #include "../libs/emscripten/emscripten_mainloop_stub.h"
 #endif
 
-// Forward declaration of the GUI rendering function from main.cpp
-void RenderGUI();
+// Global DatabaseManager is removed, will be instantiated in main
+// Global UserManager is removed, will be instantiated in main
+// RenderGUI forward declaration is removed, will use GUIManager::Render
+// Global InventoryManager* manager, isAuthenticated, usernameBuf, passwordBuf are removed
 
-InventoryManager manager;
+#include "Application.h" // Include the Application class header
 
 static void glfw_error_callback(int error, const char* description)
 {
     fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
-// Main code
-int main(int, char**)
+int Application::Run()
 {
     glfwSetErrorCallback(glfw_error_callback);
     if (!glfwInit())
         return 1;
 
-    // Decide GL+GLSL versions
 #if defined(IMGUI_IMPL_OPENGL_ES2)
     const char* glsl_version = "#version 100";
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
@@ -61,33 +57,37 @@ int main(int, char**)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 #endif
 
-    // Create window with graphics context
     GLFWwindow* window = glfwCreateWindow(1280, 720, "Container Inventory System", nullptr, nullptr);
     if (window == nullptr)
         return 1;
     glfwMakeContextCurrent(window);
-    glfwSwapInterval(1); // Enable vsync
+    glfwSwapInterval(1);
 
-    // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
-    // Setup Dear ImGui style
     ImGui::StyleColorsDark();
 
-    // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init(glsl_version);
     
-    // Load initial data
-    manager.loadFromFile();
-
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
 
-    // Main loop
+    // Initialize managers here:
+    const std::string db_host = "tcp://127.0.0.1:3306";
+    const std::string db_user = "machina_joel";
+    const std::string db_password = ""; 
+    const std::string db_name = "container_inventory"; 
+
+    DatabaseManager db_manager(db_host, db_user, db_password, db_name);
+    // For now, using a placeholder user_id of 1. Real user_id will be managed by UserManager upon login.
+    InventoryManager inventoryManager(&db_manager, 1); 
+    UserManager userManager(&db_manager);
+    GUIManager guiManager(&inventoryManager, &userManager);
+
 #ifdef __EMSCRIPTEN__
     io.IniFilename = nullptr;
     EMSCRIPTEN_MAINLOOP_BEGIN
@@ -95,16 +95,16 @@ int main(int, char**)
     while (!glfwWindowShouldClose(window))
 #endif
     {
+
+        
         glfwPollEvents();
 
-        // Start the Dear ImGui frame
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+        
+        guiManager.Render(io);
 
-        RenderGUI(); // Call our custom GUI rendering function
-
-        // Rendering
         ImGui::Render();
         int display_w, display_h;
         glfwGetFramebufferSize(window, &display_w, &display_h);
@@ -119,7 +119,6 @@ int main(int, char**)
     EMSCRIPTEN_MAINLOOP_END;
 #endif
 
-    // Cleanup
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
